@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SEPA-Lastschrift Generator — RC/RH Fulda</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#f2f1ee;
+    --panel:#ffffff;
+    --ink:#1c1c1a;
+    --muted:#6b6a66;
+    --line:#d8d6d0;
+    --rc:#1f4d3f;
+    --rh:#4a3b6b;
+    --ok:#2e6b3e;
+    --err:#a4292c;
+    --mono: "IBM Plex Mono","SF Mono",Consolas,monospace;
+    --sans: "IBM Plex Sans","Segoe UI",Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:var(--sans); font-size:14px; line-height:1.45;
+    padding:24px;
+  }
+  h1{font-size:18px; font-weight:600; margin:0 0 2px 0; letter-spacing:.2px;}
+  .sub{color:var(--muted); font-size:12.5px; margin-bottom:22px;}
+  .grid{display:grid; grid-template-columns:1fr 1fr; gap:16px;}
+  @media (max-width:860px){ .grid{grid-template-columns:1fr;} }
+  .panel{
+    background:var(--panel); border:1px solid var(--line); border-radius:3px;
+    padding:16px 18px; margin-bottom:16px;
+  }
+  .panel h2{font-size:12.5px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted);
+    margin:0 0 12px 0; font-weight:600; display:flex; align-items:center; gap:8px;}
+  .dot{width:8px; height:8px; border-radius:50%; display:inline-block;}
+  .dot.rc{background:var(--rc);} .dot.rh{background:var(--rh);}
+  label{display:block; font-size:12px; color:var(--muted); margin:8px 0 3px;}
+  input[type=text], input[type=number], input[type=date], select{
+    width:100%; padding:7px 8px; border:1px solid var(--line); border-radius:2px;
+    font-family:var(--mono); font-size:13px; background:#fff; color:var(--ink);
+  }
+  input:focus, select:focus{outline:2px solid #94a8c9; outline-offset:0;}
+  .row2{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .drop{
+    border:1.5px dashed var(--line); border-radius:3px; padding:22px; text-align:center;
+    color:var(--muted); cursor:pointer; background:#fafaf8;
+  }
+  .drop.over{border-color:var(--rc); color:var(--ink);}
+  .drop input{display:none;}
+  .btn{
+    appearance:none; border:1px solid var(--ink); background:var(--ink); color:#fff;
+    padding:9px 16px; font-size:13px; border-radius:2px; cursor:pointer; font-family:var(--sans);
+  }
+  .btn:hover{opacity:.88;}
+  .btn.secondary{background:#fff; color:var(--ink);}
+  .btn.rc{background:var(--rc); border-color:var(--rc);}
+  .btn.rh{background:var(--rh); border-color:var(--rh);}
+  .btn:disabled{opacity:.4; cursor:not-allowed;}
+  table{width:100%; border-collapse:collapse; font-size:12.5px; font-family:var(--mono);}
+  th,td{padding:5px 7px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap;}
+  th{color:var(--muted); font-weight:600; font-size:11px; text-transform:uppercase;}
+  tbody tr.bad{background:#fdecec;}
+  .tablewrap{max-height:320px; overflow:auto; border:1px solid var(--line); border-radius:3px;}
+  .stat{display:inline-block; margin-right:18px; font-size:12.5px;}
+  .stat b{font-family:var(--mono);}
+  .msg{font-size:12.5px; padding:8px 10px; border-radius:2px; margin-top:8px;}
+  .msg.err{background:#fdecec; color:var(--err); border:1px solid #f0bcbd;}
+  .msg.ok{background:#eaf3ec; color:var(--ok); border:1px solid #bfdcc6;}
+  .msg.info{background:#eef1f6; color:#3a4a63; border:1px solid #cfd8e6;}
+  .flexend{display:flex; justify-content:flex-end; gap:8px; margin-top:10px;}
+  .small{font-size:11.5px; color:var(--muted);}
+  .badge{font-family:var(--mono); font-size:11px; padding:1px 6px; border-radius:2px; background:#eee;}
+  .errlist{font-family:var(--mono); font-size:11.5px; color:var(--err); max-height:120px; overflow:auto; margin-top:6px;}
+  .printonly{display:none;}
+  @media print{
+    body *{visibility:hidden;}
+    #printArea, #printArea *{visibility:visible;}
+    #printArea{display:block; position:absolute; top:0; left:0; width:100%; padding:0; margin:0;}
+    .ps-title{font-size:16px; font-weight:700; margin:0 0 2px 0;}
+    .ps-sub{font-size:11px; color:#555; margin-bottom:14px;}
+    .ps-kv{display:grid; grid-template-columns:170px 1fr; gap:3px 10px; font-size:12px; margin-bottom:14px;}
+    .ps-kv div:nth-child(odd){color:#555;}
+    .ps-table{width:100%; border-collapse:collapse; font-size:11px; margin-top:10px;}
+    .ps-table th, .ps-table td{border-bottom:1px solid #ccc; padding:3px 5px; text-align:left;}
+    .ps-table tfoot td{font-weight:700; border-top:1.5px solid #333; border-bottom:none;}
+    .ps-sign{display:grid; grid-template-columns:1fr 1fr; gap:40px; margin-top:40px; font-size:11px;}
+    .ps-sign div{border-top:1px solid #333; padding-top:4px;}
+  }
+</style>
+</head>
+<body>
+
+<h1>SEPA-Lastschrift Generator</h1>
+<div class="sub">pain.008.001.02 — Rotary Club Fulda / Rotary Hilfe Fulda e.V. — Folgelastschrift (RCUR) — Einreichung Commerzbank-Upload</div>
+
+<div class="grid">
+  <div class="panel">
+    <h2><span class="dot rc"></span>Gläubiger: RC Fulda</h2>
+    <label>Kontoinhaber / Name</label>
+    <input type="text" id="rc_name">
+    <label>Gläubiger-ID (CI)</label>
+    <input type="text" id="rc_ci">
+    <div class="row2">
+      <div><label>IBAN</label><input type="text" id="rc_iban"></div>
+      <div><label>BIC</label><input type="text" id="rc_bic"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2><span class="dot rh"></span>Gläubiger: RH Fulda e.V.</h2>
+    <label>Kontoinhaber / Name</label>
+    <input type="text" id="rh_name" value="Rotary Hilfe Fulda e. V.">
+    <label>Gläubiger-ID (CI)</label>
+    <input type="text" id="rh_ci" value="DE82ZZZ00001043668">
+    <div class="row2">
+      <div><label>IBAN</label><input type="text" id="rh_iban" placeholder="noch offen"></div>
+      <div><label>BIC</label><input type="text" id="rh_bic" placeholder="noch offen"></div>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Zahlungspflichtige — Excel-Import</h2>
+  <div class="small" style="margin-bottom:8px;">
+    Erwartete Spalten (Kopfzeile): Vorname, Nachname, IBAN, Mandatsreferenz, Mandatsdatum, Betrag, Verwendungszweck, Ausführungstermin. BIC/PLZ/Stadt/Straße optional.
+  </div>
+  <div class="drop" id="drop">
+    Excel-Datei hier ablegen oder klicken zum Auswählen
+    <input type="file" id="file" accept=".xlsx,.xls">
+  </div>
+  <div id="fileMsg"></div>
+
+  <div id="previewWrap" style="display:none; margin-top:14px;">
+    <div style="margin-bottom:8px;">
+      <span class="stat">Datensätze: <b id="statCount">0</b></span>
+      <span class="stat">Summe (Datei): <b id="statSum">0,00 €</b></span>
+      <span class="stat">Fehlerhafte Zeilen: <b id="statErr">0</b></span>
+    </div>
+    <div class="tablewrap">
+      <table id="preview"><thead></thead><tbody></tbody></table>
+    </div>
+    <div id="errList" class="errlist"></div>
+  </div>
+</div>
+
+<div class="grid">
+  <div class="panel">
+    <h2><span class="dot rc"></span>XML erzeugen — RC Fulda</h2>
+    <label>Betrag je Zahlungspflichtigem</label>
+    <select id="rc_amtMode">
+      <option value="file">aus Excel-Spalte „Betrag“ übernehmen</option>
+      <option value="fixed">einheitlichen Betrag verwenden</option>
+    </select>
+    <input type="text" id="rc_amtFixed" placeholder="z. B. 300,00" style="margin-top:6px; display:none;">
+    <label>Fälligkeitstermin (Ausführungstermin)</label>
+    <select id="rc_dateMode">
+      <option value="file">aus Excel-Spalte übernehmen</option>
+      <option value="fixed">einheitliches Datum verwenden</option>
+    </select>
+    <input type="date" id="rc_dateFixed" style="margin-top:6px; display:none;">
+    <label>Verwendungszweck-Vorlage</label>
+    <input type="text" id="rc_purpose" value="Mitgliedsbeitrag {Jahr}">
+    <div class="small" style="margin-top:4px;">Platzhalter: {Vorname} {Nachname} {Jahr}</div>
+    <div class="flexend">
+      <button class="btn secondary" id="list_rc" disabled>Buchungsjournal drucken</button>
+      <button class="btn secondary" id="sheet_rc" disabled>Begleitzettel drucken</button>
+      <button class="btn rc" id="gen_rc" disabled>XML für RC Fulda erzeugen</button>
+    </div>
+    <div id="rc_msg"></div>
+  </div>
+
+  <div class="panel">
+    <h2><span class="dot rh"></span>XML erzeugen — RH Fulda e.V.</h2>
+    <label>Betrag je Zahlungspflichtigem</label>
+    <select id="rh_amtMode">
+      <option value="fixed">einheitlichen Betrag verwenden</option>
+      <option value="file">aus Excel-Spalte „Betrag“ übernehmen</option>
+    </select>
+    <input type="text" id="rh_amtFixed" placeholder="z. B. 50,00" style="margin-top:6px;">
+    <label>Fälligkeitstermin (Ausführungstermin)</label>
+    <select id="rh_dateMode">
+      <option value="file">aus Excel-Spalte übernehmen</option>
+      <option value="fixed">einheitliches Datum verwenden</option>
+    </select>
+    <input type="date" id="rh_dateFixed" style="margin-top:6px; display:none;">
+    <label>Verwendungszweck-Vorlage</label>
+    <input type="text" id="rh_purpose" value="Spende Rotary Hilfe {Jahr}">
+    <div class="small" style="margin-top:4px;">Platzhalter: {Vorname} {Nachname} {Jahr}</div>
+    <div class="flexend">
+      <button class="btn secondary" id="list_rh" disabled>Buchungsjournal drucken</button>
+      <button class="btn secondary" id="sheet_rh" disabled>Begleitzettel drucken</button>
+      <button class="btn rh" id="gen_rh" disabled>XML für RH Fulda erzeugen</button>
+    </div>
+    <div id="rh_msg"></div>
+  </div>
+</div>
+
+<div id="printArea" class="printonly"></div>
+
+<div class="panel">
+  <h2>Hinweis</h2>
+  <div class="small">
+    Vor Einreichung: Schema-Version (pain.008.001.02) und Zeichensatz gegen die Commerzbank-Vorgaben prüfen. Umlaute werden automatisch transliteriert (ä→ae, ö→oe, ü→ue, ß→ss), unzulässige Zeichen entfernt. IBANs werden per Prüfziffer (MOD97) validiert, ersetzen aber keine Kontrolle der Datei vor dem Upload.
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- persistence ----------
+  const LS_KEY = "sepa_gen_settings_v1";
+  const fields = ["rc_name","rc_ci","rc_iban","rc_bic","rh_name","rh_ci","rh_iban","rh_bic",
+                   "rc_purpose","rh_purpose"];
+
+  function loadSettings(){
+    let saved = {};
+    try{ saved = JSON.parse(localStorage.getItem(LS_KEY) || "{}"); }catch(e){ saved = {}; }
+    fields.forEach(id=>{
+      if(saved[id] !== undefined){ document.getElementById(id).value = saved[id]; }
+    });
+    // defaults only if nothing saved yet
+    if(!saved.rc_name){
+      document.getElementById("rc_name").value = "Rotary Club Fulda";
+      document.getElementById("rc_ci").value = "DE17ZZZ00001043674";
+      document.getElementById("rc_iban").value = "DE26530800300790060000";
+      document.getElementById("rc_bic").value = "DRESDEFF530";
+    }
+  }
+  function saveSettings(){
+    const obj = {};
+    fields.forEach(id=>{ obj[id] = document.getElementById(id).value; });
+    localStorage.setItem(LS_KEY, JSON.stringify(obj));
+  }
+  fields.forEach(id=>{
+    document.getElementById(id).addEventListener("change", saveSettings);
+  });
+  loadSettings();
+
+  // ---------- helpers ----------
+  function ibanValid(iban){
+    if(!iban) return false;
+    iban = iban.replace(/\s+/g,"").toUpperCase();
+    if(!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(iban)) return false;
+    const rearranged = iban.slice(4) + iban.slice(0,4);
+    const converted = rearranged.replace(/[A-Z]/g, c => (c.charCodeAt(0)-55).toString());
+    let m = 0;
+    for(let i=0;i<converted.length;i++){ m = (m*10 + parseInt(converted[i],10)) % 97; }
+    return m === 1;
+  }
+  function bicValid(bic){
+    if(!bic) return true; // BIC optional under SEPA
+    return /^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(bic.replace(/\s+/g,"").toUpperCase());
+  }
+  const TRANSLIT = {"Ä":"AE","Ö":"OE","Ü":"UE","ä":"ae","ö":"oe","ü":"ue","ß":"ss",
+    "é":"e","è":"e","ê":"e","É":"E","à":"a","À":"A","ç":"c","Ç":"C","ñ":"n","Ñ":"N"};
+  function translit(s){
+    if(s === undefined || s === null) return "";
+    s = String(s);
+    s = s.replace(/[ÄÖÜäöüßéèêÉàÀçÇñÑ]/g, ch => TRANSLIT[ch] || ch);
+    s = s.replace(/[^A-Za-z0-9\/\-\?:\(\)\.\,'\+ ]/g, "");
+    return s.trim();
+  }
+  function xmlEsc(s){
+    return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+      .replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+  }
+  function parseAmount(v){
+    if(typeof v === "number") return v;
+    if(!v) return NaN;
+    let s = String(v).trim();
+    if(s.includes(",") && s.includes(".")){
+      s = s.replace(/\./g,"").replace(",",".");
+    } else if(s.includes(",")){
+      s = s.replace(",",".");
+    }
+    return parseFloat(s);
+  }
+  function fmtAmount(n){ return n.toFixed(2); }
+  function toISODate(v){
+    if(v instanceof Date && !isNaN(v)){
+      return v.toISOString().slice(0,10);
+    }
+    if(typeof v === "string"){
+      const m = v.trim().match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+      if(m){ return `${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`; }
+      const m2 = v.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if(m2){ return v.trim().slice(0,10); }
+    }
+    return null;
+  }
+  function genId(prefix){
+    const d = new Date();
+    const ts = d.toISOString().replace(/[-:T.]/g,"").slice(0,14);
+    return translit(`${prefix}-${ts}`).slice(0,35);
+  }
+
+  // ---------- file import ----------
+  let rows = []; // parsed + validated
+  const drop = document.getElementById("drop");
+  const fileInput = document.getElementById("file");
+  drop.addEventListener("click", ()=> fileInput.click());
+  ["dragover","dragenter"].forEach(ev=> drop.addEventListener(ev, e=>{ e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave","drop"].forEach(ev=> drop.addEventListener(ev, e=>{ e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", e=>{
+    if(e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener("change", e=>{
+    if(e.target.files.length) handleFile(e.target.files[0]);
+  });
+
+  const HEADER_MAP = {
+    "vorname":"vorname", "nachname":"nachname", "iban":"iban", "bic":"bic",
+    "mandatsreferenz":"mandatsref", "mandatsdatum":"mandatsdatum",
+    "betrag":"betrag", "verwendungszweck":"zweck", "ausführungstermin":"ausfterm",
+    "ausfuehrungstermin":"ausfterm", "anrede":"anrede",
+    "plz (privat)":"plz", "stadt (privat)":"stadt", "straße, nr. (privat)":"strasse"
+  };
+
+  function handleFile(file){
+    const reader = new FileReader();
+    reader.onload = function(e){
+      try{
+        const wb = XLSX.read(new Uint8Array(e.target.result), {type:"array", cellDates:true});
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const raw = XLSX.utils.sheet_to_json(ws, {defval:""});
+        processRows(raw);
+      }catch(err){
+        document.getElementById("fileMsg").innerHTML =
+          `<div class="msg err">Datei konnte nicht gelesen werden: ${xmlEsc(err.message)}</div>`;
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function processRows(raw){
+    rows = [];
+    let errCount = 0;
+    raw.forEach((r, idx)=>{
+      const norm = {};
+      Object.keys(r).forEach(k=>{
+        const key = HEADER_MAP[k.trim().toLowerCase()];
+        if(key) norm[key] = r[k];
+      });
+      const errs = [];
+      const iban = String(norm.iban || "").replace(/\s+/g,"").toUpperCase();
+      if(!ibanValid(iban)) errs.push("IBAN ungültig");
+      const bic = String(norm.bic || "").replace(/\s+/g,"").toUpperCase();
+      if(bic && !bicValid(bic)) errs.push("BIC ungültig");
+      const betrag = parseAmount(norm.betrag);
+      if(isNaN(betrag) || betrag <= 0) errs.push("Betrag ungültig");
+      const mandatsdatum = toISODate(norm.mandatsdatum);
+      if(!mandatsdatum) errs.push("Mandatsdatum ungültig");
+      const ausfterm = toISODate(norm.ausfterm);
+      if(!ausfterm) errs.push("Ausführungstermin ungültig");
+      if(!norm.mandatsref) errs.push("Mandatsreferenz fehlt");
+      if(!norm.nachname) errs.push("Nachname fehlt");
+
+      rows.push({
+        idx: idx+1,
+        vorname: norm.vorname || "",
+        nachname: norm.nachname || "",
+        iban, bic,
+        mandatsref: String(norm.mandatsref || ""),
+        mandatsdatum,
+        betrag, betragRaw: norm.betrag,
+        zweck: String(norm.zweck || ""),
+        ausfterm,
+        errors: errs
+      });
+      if(errs.length) errCount++;
+    });
+    renderPreview(errCount);
+  }
+
+  function renderPreview(errCount){
+    const wrap = document.getElementById("previewWrap");
+    wrap.style.display = "block";
+    document.getElementById("statCount").textContent = rows.length;
+    const sum = rows.reduce((a,r)=> a + (isNaN(r.betrag)?0:r.betrag), 0);
+    document.getElementById("statSum").textContent = fmtAmount(sum).replace(".",",") + " €";
+    document.getElementById("statErr").textContent = errCount;
+
+    const thead = document.querySelector("#preview thead");
+    const tbody = document.querySelector("#preview tbody");
+    thead.innerHTML = "<tr><th>#</th><th>Name</th><th>IBAN</th><th>Mandatsref.</th><th>Mandatsdatum</th>"+
+      "<th>Betrag</th><th>Ausf.-Termin</th><th>Status</th></tr>";
+    tbody.innerHTML = "";
+    rows.forEach(r=>{
+      const tr = document.createElement("tr");
+      if(r.errors.length) tr.className = "bad";
+      tr.innerHTML = `<td>${r.idx}</td><td>${xmlEsc(r.vorname+" "+r.nachname)}</td>`+
+        `<td>${xmlEsc(r.iban)}</td><td>${xmlEsc(r.mandatsref)}</td><td>${xmlEsc(r.mandatsdatum||"–")}</td>`+
+        `<td>${isNaN(r.betrag)?"–":fmtAmount(r.betrag).replace(".",",")}</td>`+
+        `<td>${xmlEsc(r.ausfterm||"–")}</td>`+
+        `<td>${r.errors.length? xmlEsc(r.errors.join("; ")) : "ok"}</td>`;
+      tbody.appendChild(tr);
+    });
+
+    document.getElementById("fileMsg").innerHTML =
+      `<div class="msg ${errCount? "err":"ok"}">${rows.length} Zeilen eingelesen, ${errCount} mit Fehlern.</div>`;
+
+    const canGen = rows.length > 0 && errCount === 0;
+    ["gen_rc","gen_rh","list_rc","list_rh","sheet_rc","sheet_rh"].forEach(id=>{
+      document.getElementById(id).disabled = !canGen;
+    });
+  }
+
+  // ---------- amount/date mode toggles ----------
+  function wireModeToggle(prefix){
+    const amtMode = document.getElementById(prefix+"_amtMode");
+    const amtFixed = document.getElementById(prefix+"_amtFixed");
+    amtMode.addEventListener("change", ()=>{
+      amtFixed.style.display = amtMode.value === "fixed" ? "block" : "none";
+    });
+    amtFixed.style.display = amtMode.value === "fixed" ? "block" : "none";
+
+    const dateMode = document.getElementById(prefix+"_dateMode");
+    const dateFixed = document.getElementById(prefix+"_dateFixed");
+    dateMode.addEventListener("change", ()=>{
+      dateFixed.style.display = dateMode.value === "fixed" ? "block" : "none";
+    });
+    dateFixed.style.display = dateMode.value === "fixed" ? "block" : "none";
+  }
+  wireModeToggle("rc");
+  wireModeToggle("rh");
+
+  // ---------- shared resolution ----------
+  function resolveEntity(entityPrefix){
+    const name = document.getElementById(entityPrefix+"_name").value.trim();
+    const ci = document.getElementById(entityPrefix+"_ci").value.replace(/\s+/g,"").toUpperCase();
+    const iban = document.getElementById(entityPrefix+"_iban").value.replace(/\s+/g,"").toUpperCase();
+    const bic = document.getElementById(entityPrefix+"_bic").value.replace(/\s+/g,"").toUpperCase();
+
+    const problems = [];
+    if(!name) problems.push("Kontoinhaber fehlt");
+    if(!ci) problems.push("Gläubiger-ID fehlt");
+    if(!ibanValid(iban)) problems.push("Gläubiger-IBAN ungültig");
+    if(bic && !bicValid(bic)) problems.push("Gläubiger-BIC ungültig");
+    if(rows.length === 0) problems.push("keine Zahlungspflichtigen geladen");
+    if(rows.some(r=>r.errors.length)) problems.push("es gibt noch fehlerhafte Zeilen in der Import-Tabelle");
+
+    const amtMode = document.getElementById(entityPrefix+"_amtMode").value;
+    const amtFixed = parseAmount(document.getElementById(entityPrefix+"_amtFixed").value);
+    if(amtMode === "fixed" && (isNaN(amtFixed) || amtFixed <= 0)) problems.push("einheitlicher Betrag ungültig");
+
+    const dateMode = document.getElementById(entityPrefix+"_dateMode").value;
+    const dateFixed = document.getElementById(entityPrefix+"_dateFixed").value;
+    if(dateMode === "fixed" && !dateFixed) problems.push("einheitliches Datum fehlt");
+
+    if(problems.length){
+      return {problems};
+    }
+
+    const purposeTpl = document.getElementById(entityPrefix+"_purpose").value || "Beitrag";
+
+    const entries = rows.map(r=>{
+      const amt = amtMode === "fixed" ? amtFixed : r.betrag;
+      const d = dateMode === "fixed" ? dateFixed : r.ausfterm;
+      const jahr = (r.zweck && /^\d{4}$/.test(String(r.zweck).trim())) ? String(r.zweck).trim()
+                   : String(new Date().getFullYear());
+      const purposeRaw = purposeTpl
+        .replace(/\{Vorname\}/g, r.vorname)
+        .replace(/\{Nachname\}/g, r.nachname)
+        .replace(/\{Jahr\}/g, jahr);
+      return {
+        vorname: r.vorname, nachname: r.nachname, iban: r.iban, bic: r.bic,
+        mandatsref: r.mandatsref, mandatsdatum: r.mandatsdatum,
+        betrag: amt, ausfterm: d, purposeRaw
+      };
+    });
+    const dates = [...new Set(entries.map(e=>e.ausfterm))].sort();
+    const totalSum = entries.reduce((a,e)=>a+e.betrag,0);
+
+    return {problems:[], name, ci, iban, bic, entries, dates, totalSum, count: entries.length};
+  }
+
+  // ---------- XML generation ----------
+  function buildXML(entityPrefix, entityLabel){
+    const msgBox = document.getElementById(entityPrefix+"_msg");
+    msgBox.innerHTML = "";
+    const res = resolveEntity(entityPrefix);
+    if(res.problems.length){
+      msgBox.innerHTML = `<div class="msg err">${xmlEsc(res.problems.join("; "))}</div>`;
+      return;
+    }
+    const {name: nameRaw, ci, iban, bic, entries, dates} = res;
+    const name = translit(nameRaw);
+
+    // requested collection date: must be a single date per PmtInf batch.
+    const byDate = {};
+    entries.forEach(r=>{
+      if(!byDate[r.ausfterm]) byDate[r.ausfterm] = [];
+      byDate[r.ausfterm].push(r);
+    });
+
+    const msgId = genId(entityPrefix.toUpperCase());
+    const creDtTm = new Date().toISOString().slice(0,19);
+    let nbOfTxsTotal = entries.length;
+    let ctrlSumTotal = 0;
+
+    let pmtInfBlocks = "";
+    dates.forEach((d, di)=>{
+      const groupRows = byDate[d];
+      const pmtInfId = genId(entityPrefix.toUpperCase()+"-P"+(di+1));
+      let ctrlSum = 0;
+      let txBlocks = "";
+      groupRows.forEach(r=>{
+        const amt = r.betrag;
+        ctrlSum += amt;
+        let purpose = translit(r.purposeRaw).slice(0,140);
+        const dbtrName = translit(r.vorname + " " + r.nachname).slice(0,70);
+        const e2e = translit(r.mandatsref).slice(0,35) || genId("E2E");
+
+        const dbtrAgt = r.bic
+          ? `<FinInstnId><BIC>${xmlEsc(r.bic)}</BIC></FinInstnId>`
+          : `<FinInstnId><Othr><Id>NOTPROVIDED</Id></Othr></FinInstnId>`;
+
+        txBlocks += `
+        <DrctDbtTxInf>
+          <PmtId>
+            <EndToEndId>${xmlEsc(e2e)}</EndToEndId>
+          </PmtId>
+          <InstdAmt Ccy="EUR">${fmtAmount(amt)}</InstdAmt>
+          <DrctDbtTx>
+            <MndtRltdInf>
+              <MndtId>${xmlEsc(translit(r.mandatsref).slice(0,35))}</MndtId>
+              <DtOfSgntr>${r.mandatsdatum}</DtOfSgntr>
+            </MndtRltdInf>
+          </DrctDbtTx>
+          <DbtrAgt>${dbtrAgt}</DbtrAgt>
+          <Dbtr>
+            <Nm>${xmlEsc(dbtrName)}</Nm>
+          </Dbtr>
+          <DbtrAcct>
+            <Id><IBAN>${xmlEsc(r.iban)}</IBAN></Id>
+          </DbtrAcct>
+          <RmtInf>
+            <Ustrd>${xmlEsc(purpose)}</Ustrd>
+          </RmtInf>
+        </DrctDbtTxInf>`;
+      });
+      ctrlSumTotal += ctrlSum;
+
+      const cdtrAgtBlock = bic
+        ? `<FinInstnId><BIC>${xmlEsc(bic)}</BIC></FinInstnId>`
+        : `<FinInstnId><Othr><Id>NOTPROVIDED</Id></Othr></FinInstnId>`;
+
+      pmtInfBlocks += `
+    <PmtInf>
+      <PmtInfId>${xmlEsc(pmtInfId)}</PmtInfId>
+      <PmtMtd>DD</PmtMtd>
+      <BtchBookg>true</BtchBookg>
+      <NbOfTxs>${groupRows.length}</NbOfTxs>
+      <CtrlSum>${fmtAmount(ctrlSum)}</CtrlSum>
+      <PmtTpInf>
+        <SvcLvl><Cd>SEPA</Cd></SvcLvl>
+        <LclInstrm><Cd>CORE</Cd></LclInstrm>
+        <SeqTp>RCUR</SeqTp>
+      </PmtTpInf>
+      <ReqdColltnDt>${d}</ReqdColltnDt>
+      <Cdtr>
+        <Nm>${xmlEsc(name)}</Nm>
+      </Cdtr>
+      <CdtrAcct>
+        <Id><IBAN>${xmlEsc(iban)}</IBAN></Id>
+      </CdtrAcct>
+      <CdtrAgt>${cdtrAgtBlock}</CdtrAgt>
+      <ChrgBr>SLEV</ChrgBr>
+      <CdtrSchmeId>
+        <Id>
+          <PrvtId>
+            <Othr>
+              <Id>${xmlEsc(ci)}</Id>
+              <SchmeNm><Prtry>SEPA</Prtry></SchmeNm>
+            </Othr>
+          </PrvtId>
+        </Id>
+      </CdtrSchmeId>${txBlocks}
+    </PmtInf>`;
+    });
+
+    const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.008.001.02" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <CstmrDrctDbtInitn>
+    <GrpHdr>
+      <MsgId>${xmlEsc(msgId)}</MsgId>
+      <CreDtTm>${creDtTm}</CreDtTm>
+      <NbOfTxs>${nbOfTxsTotal}</NbOfTxs>
+      <CtrlSum>${fmtAmount(ctrlSumTotal)}</CtrlSum>
+      <InitgPty>
+        <Nm>${xmlEsc(name)}</Nm>
+      </InitgPty>
+    </GrpHdr>${pmtInfBlocks}
+  </CstmrDrctDbtInitn>
+</Document>`;
+
+    const blob = new Blob([xml], {type:"application/xml"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const today = new Date().toISOString().slice(0,10).replace(/-/g,"");
+    a.href = url;
+    a.download = `SEPA_${entityLabel.replace(/\s+/g,"_")}_${today}.xml`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+
+    msgBox.innerHTML = `<div class="msg ok">Datei erzeugt: ${nbOfTxsTotal} Transaktionen, Summe ${fmtAmount(ctrlSumTotal).replace(".",",")} €, `+
+      `${dates.length} Fälligkeitstermin(e) (${dates.join(", ")}).</div>`;
+  }
+
+  document.getElementById("gen_rc").addEventListener("click", ()=> buildXML("rc","RC_Fulda"));
+  document.getElementById("gen_rh").addEventListener("click", ()=> buildXML("rh","RH_Fulda"));
+
+  // ---------- Buchungsjournal (Druckansicht, alle Positionen) ----------
+  function printBuchungsjournal(entityPrefix, entityLabel){
+    const msgBox = document.getElementById(entityPrefix+"_msg");
+    msgBox.innerHTML = "";
+    const res = resolveEntity(entityPrefix);
+    if(res.problems.length){
+      msgBox.innerHTML = `<div class="msg err">${xmlEsc(res.problems.join("; "))}</div>`;
+      return;
+    }
+    const now = new Date();
+    const genStamp = now.toLocaleDateString("de-DE") + " " + now.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
+    const rowsHtml = res.entries.map((e,i)=>`
+      <tr><td>${i+1}</td><td>${xmlEsc(e.vorname+" "+e.nachname)}</td><td>${xmlEsc(e.iban)}</td>
+      <td>${xmlEsc(e.mandatsref)}</td><td>${xmlEsc(e.mandatsdatum)}</td><td>${xmlEsc(e.ausfterm)}</td>
+      <td>${fmtAmount(e.betrag).replace(".",",")}</td><td>${xmlEsc(e.purposeRaw)}</td></tr>`).join("");
+
+    document.getElementById("printArea").innerHTML = `
+      <div class="ps-title">Buchungsjournal SEPA-Lastschrifteinzug — ${xmlEsc(res.name)}</div>
+      <div class="ps-sub">Erstellt am ${genStamp} Uhr — ${res.count} Positionen — Summe ${fmtAmount(res.totalSum).replace(".",",")} € — Beleg für die Buchführung</div>
+      <table class="ps-table">
+        <thead><tr><th>#</th><th>Name</th><th>IBAN</th><th>Mandatsref.</th><th>Mandatsdatum</th><th>Fällig</th><th>Betrag EUR</th><th>Verwendungszweck</th></tr></thead>
+        <tbody>${rowsHtml}</tbody>
+        <tfoot><tr><td colspan="6">Summe (${res.count} Positionen)</td><td>${fmtAmount(res.totalSum).replace(".",",")}</td><td></td></tr></tfoot>
+      </table>
+    `;
+    window.print();
+    msgBox.innerHTML = `<div class="msg ok">Buchungsjournal zum Druck übergeben (${res.count} Positionen, Summe ${fmtAmount(res.totalSum).replace(".",",")} €).</div>`;
+  }
+
+  // ---------- Begleitzettel (Druckansicht) ----------
+  function printBegleitzettel(entityPrefix, entityLabel){
+    const msgBox = document.getElementById(entityPrefix+"_msg");
+    msgBox.innerHTML = "";
+    const res = resolveEntity(entityPrefix);
+    if(res.problems.length){
+      msgBox.innerHTML = `<div class="msg err">${xmlEsc(res.problems.join("; "))}</div>`;
+      return;
+    }
+    const now = new Date();
+    const genStamp = now.toLocaleDateString("de-DE") + " " + now.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
+    const rowsHtml = res.entries.map((e,i)=>`
+      <tr><td>${i+1}</td><td>${xmlEsc(e.vorname+" "+e.nachname)}</td><td>${xmlEsc(e.mandatsref)}</td>
+      <td>${xmlEsc(e.ausfterm)}</td><td>${fmtAmount(e.betrag).replace(".",",")}</td></tr>`).join("");
+
+    document.getElementById("printArea").innerHTML = `
+      <div class="ps-title">Begleitzettel SEPA-Lastschrifteinzug — ${xmlEsc(res.name)}</div>
+      <div class="ps-sub">Erstellt am ${genStamp} Uhr — Beleg für die Buchführung</div>
+      <div class="ps-kv">
+        <div>Gläubiger</div><div>${xmlEsc(res.name)}</div>
+        <div>Gläubiger-ID</div><div>${xmlEsc(res.ci)}</div>
+        <div>Gläubigerkonto</div><div>${xmlEsc(res.iban)}${res.bic ? " / " + xmlEsc(res.bic) : ""}</div>
+        <div>Lastschriftart</div><div>Folgelastschrift (RCUR), pain.008.001.02</div>
+        <div>Fälligkeitstermin(e)</div><div>${xmlEsc(res.dates.join(", "))}</div>
+        <div>Anzahl Transaktionen</div><div>${res.count}</div>
+        <div>Gesamtsumme</div><div>${fmtAmount(res.totalSum).replace(".",",")} €</div>
+        <div>Einreichung</div><div>Upload Commerzbank</div>
+      </div>
+      <table class="ps-table">
+        <thead><tr><th>#</th><th>Name</th><th>Mandatsref.</th><th>Fällig</th><th>Betrag EUR</th></tr></thead>
+        <tbody>${rowsHtml}</tbody>
+        <tfoot><tr><td colspan="4">Summe</td><td>${fmtAmount(res.totalSum).replace(".",",")}</td></tr></tfoot>
+      </table>
+      <div class="ps-sign">
+        <div>Aufgestellt (Name, Datum)</div>
+        <div>Geprüft / freigegeben (Name, Datum)</div>
+      </div>
+    `;
+    window.print();
+    msgBox.innerHTML = `<div class="msg ok">Begleitzettel zum Druck übergeben (${res.count} Positionen, Summe ${fmtAmount(res.totalSum).replace(".",",")} €).</div>`;
+  }
+
+  document.getElementById("list_rc").addEventListener("click", ()=> printBuchungsjournal("rc","RC_Fulda"));
+  document.getElementById("list_rh").addEventListener("click", ()=> printBuchungsjournal("rh","RH_Fulda"));
+  document.getElementById("sheet_rc").addEventListener("click", ()=> printBegleitzettel("rc","RC_Fulda"));
+  document.getElementById("sheet_rh").addEventListener("click", ()=> printBegleitzettel("rh","RH_Fulda"));
+
+})();
+</script>
+</body>
+</html>
